@@ -105,7 +105,13 @@ const STR = {
     kitTip: "사수의 꿀팁",
     compEyebrow: "REFERENCE — 한눈 비교",
     compHead: ["팀원", "인건비", "핵심 강점", "적응 난이도"],
-    shareEyebrow: "SHARE — 채용 소식 알리기",
+    shareEyebrow: "SHARE — 회사 설립을 알리세요",
+    shareHint: "링크를 붙여넣으면 어디서든 팀 카드가 미리보기로 뜹니다. 설립 증명서는 인스타그램용 이미지예요.",
+    shareLinkBtn: "팀 공유 링크 복사",
+    certBtn: "설립 증명서 저장 (PNG)",
+    certTitle: "설 립 증 명 서",
+    certFounded: "설립일",
+    certStats: (h, a) => `구성원 ${h + a}명 — 사람 ${h} · AI ${a}`,
     copy: "복사",
     copied: "복사됨 ✓",
     restart: "새 채용공고 올리기",
@@ -193,7 +199,13 @@ const STR = {
     kitTip: "Mentor's tip",
     compEyebrow: "REFERENCE — AT A GLANCE",
     compHead: ["Hire", "Salary", "Key strength", "Learning curve"],
-    shareEyebrow: "SHARE — ANNOUNCE YOUR HIRES",
+    shareEyebrow: "SHARE — ANNOUNCE YOUR COMPANY",
+    shareHint: "Paste the link anywhere — it previews as your team card. The certificate is an image made for Instagram.",
+    shareLinkBtn: "Copy team link",
+    certBtn: "Save certificate (PNG)",
+    certTitle: "CERTIFICATE OF INCORPORATION",
+    certFounded: "Founded",
+    certStats: (h, a) => `${h + a} members — ${h} human · ${a} AI`,
     copy: "Copy",
     copied: "Copied ✓",
     restart: "Post a new job opening",
@@ -528,6 +540,7 @@ export default function AIHire() {
         {stage === "results" && team && (
           <Results
             t={t}
+            lang={lang}
             team={team}
             job={effectiveJob}
             kits={kits}
@@ -860,7 +873,7 @@ function ErrorStage({ t, onRetry, onBack }) {
 }
 
 /* ================= 결과: 조직도 + 온보딩 ================= */
-function Results({ t, team, job, kits, loadKit, shareText, onRestart }) {
+function Results({ t, lang, team, job, kits, loadKit, shareText, onRestart }) {
   const chief = team.members[0];
   const specialists = team.members.slice(1);
 
@@ -1042,30 +1055,8 @@ function Results({ t, team, job, kits, loadKit, shareText, onRestart }) {
         </div>
       )}
 
-      {/* 공유 */}
-      <div
-        style={{
-          marginTop: 64,
-          border: `1px solid ${T.hairline}`,
-          borderRadius: 16,
-          padding: "28px 26px",
-          background: "#fff",
-        }}
-      >
-        <Eyebrow>{t.shareEyebrow}</Eyebrow>
-        <p
-          style={{
-            fontSize: 14,
-            lineHeight: 1.85,
-            whiteSpace: "pre-line",
-            color: "#4E4B43",
-            marginBottom: 18,
-          }}
-        >
-          {shareText}
-        </p>
-        <CopyBtn text={shareText} t={t} />
-      </div>
+      {/* 공유: 링크 + 증명서 + 발표문 */}
+      <ShareSection t={t} lang={lang} team={team} job={job} shareText={shareText} />
 
       <div style={{ textAlign: "center", marginTop: 56 }}>
         <button
@@ -1311,4 +1302,217 @@ function MemberCard({ t, m, idx, chief, kit, onOpen }) {
       )}
     </div>
   );
+}
+
+
+/* ================= 공유: 링크 · 설립 증명서 ================= */
+function encodeTeam(team, job, lang) {
+  const payload = {
+    v: 1,
+    l: lang,
+    n: team.teamName || "",
+    j: job,
+    m: (team.members || []).slice(0, 3).map((m) => ({
+      k: m.rank || "",
+      r: m.role || "",
+      t: m.tool || "",
+    })),
+  };
+  const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  let bin = "";
+  bytes.forEach((b) => (bin += String.fromCharCode(b)));
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function ShareSection({ t, lang, team, job, shareText }) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    try {
+      setUrl(window.location.origin + "/team?d=" + encodeTeam(team, job, lang));
+    } catch {
+      setUrl("");
+    }
+  }, [team, job, lang]);
+
+  return (
+    <div
+      style={{
+        marginTop: 64,
+        border: `1px solid ${T.hairline}`,
+        borderRadius: 16,
+        padding: "28px 26px",
+        background: "#fff",
+      }}
+    >
+      <Eyebrow>{t.shareEyebrow}</Eyebrow>
+      <p style={{ fontSize: 13.5, color: "#5A574E", lineHeight: 1.7, marginBottom: 16 }}>
+        {t.shareHint}
+      </p>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 24 }}>
+        {url && <CopyBtn text={url} t={{ copy: t.shareLinkBtn, copied: t.copied }} />}
+        <button
+          onClick={() => makeCertificate(team, job, lang, t)}
+          style={{
+            fontFamily: sans,
+            fontSize: 12,
+            fontWeight: 600,
+            letterSpacing: "0.06em",
+            padding: "8px 18px",
+            border: `1px solid ${T.seal}`,
+            color: T.seal,
+            background: "transparent",
+            borderRadius: 999,
+            cursor: "pointer",
+          }}
+        >
+          {t.certBtn}
+        </button>
+      </div>
+      <div style={{ borderTop: `1px solid ${T.hairline}`, paddingTop: 18 }}>
+        <p
+          style={{
+            fontSize: 14,
+            lineHeight: 1.85,
+            whiteSpace: "pre-line",
+            color: "#4E4B43",
+            marginBottom: 14,
+          }}
+        >
+          {shareText}
+        </p>
+        <CopyBtn text={shareText} t={t} small />
+      </div>
+    </div>
+  );
+}
+
+function fitFont(x, text, base, family, maxWidth) {
+  let size = base;
+  x.font = `600 ${size}px ${family}`;
+  while (x.measureText(text).width > maxWidth && size > 28) {
+    size -= 4;
+    x.font = `600 ${size}px ${family}`;
+  }
+  return size;
+}
+
+async function makeCertificate(team, job, lang, t) {
+  try {
+    await document.fonts.ready;
+  } catch {}
+  const W = 1080;
+  const H = 1350;
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const x = c.getContext("2d");
+  const serifStack = "'Cormorant Garamond','Noto Serif KR',Georgia,serif";
+  const sansStack = "'Noto Sans KR',sans-serif";
+  const ink = "#1A1917";
+  const muted = "#8B877C";
+  const seal = "#C0362C";
+
+  // paper + double frame
+  x.fillStyle = "#FCFBF7";
+  x.fillRect(0, 0, W, H);
+  x.strokeStyle = ink;
+  x.lineWidth = 3;
+  x.strokeRect(48, 48, W - 96, H - 96);
+  x.lineWidth = 1;
+  x.strokeRect(66, 66, W - 132, H - 132);
+
+  x.textAlign = "center";
+
+  // eyebrow
+  x.fillStyle = muted;
+  x.font = `600 26px ${sansStack}`;
+  const eyebrow = t.certTitle;
+  x.fillText(eyebrow, W / 2, 190);
+  const ew = x.measureText(eyebrow).width;
+  x.strokeStyle = "#E6E2D6";
+  x.lineWidth = 1;
+  x.beginPath();
+  x.moveTo(W / 2 - ew / 2 - 60, 182);
+  x.lineTo(W / 2 - ew / 2 - 20, 182);
+  x.moveTo(W / 2 + ew / 2 + 20, 182);
+  x.lineTo(W / 2 + ew / 2 + 60, 182);
+  x.stroke();
+
+  // company name
+  x.fillStyle = ink;
+  const name = team.teamName || "My AI Team";
+  const nameSize = fitFont(x, name, 76, serifStack, W - 260);
+  x.font = `600 ${nameSize}px ${serifStack}`;
+  x.fillText(name, W / 2, 300);
+
+  // founded + CEO
+  const now = new Date();
+  const founded =
+    lang === "ko"
+      ? `${t.certFounded} ${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`
+      : `${t.certFounded} ${now.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}`;
+  x.fillStyle = muted;
+  x.font = `500 26px ${sansStack}`;
+  x.fillText(founded, W / 2, 356);
+  x.fillStyle = ink;
+  x.font = `500 34px ${sansStack}`;
+  x.fillText(`CEO — ${job}`, W / 2, 430);
+
+  // divider
+  x.strokeStyle = "#E6E2D6";
+  x.beginPath();
+  x.moveTo(180, 480);
+  x.lineTo(W - 180, 480);
+  x.stroke();
+
+  // members
+  const members = (team.members || []).slice(0, 3);
+  let y = 570;
+  members.forEach((m) => {
+    x.fillStyle = seal;
+    x.font = `700 22px ${sansStack}`;
+    x.fillText((m.rank || "").toUpperCase(), W / 2, y);
+    x.fillStyle = ink;
+    const toolSize = fitFont(x, m.tool || "", 52, serifStack, W - 300);
+    x.font = `600 ${toolSize}px ${serifStack}`;
+    x.fillText(m.tool || "", W / 2, y + 58);
+    x.fillStyle = muted;
+    x.font = `500 24px ${sansStack}`;
+    x.fillText(m.role || "", W / 2, y + 98);
+    y += 180;
+  });
+
+  // stats
+  x.fillStyle = ink;
+  x.font = `600 26px ${sansStack}`;
+  x.fillText(t.certStats(1, members.length), W / 2, y + 20);
+
+  // seal stamp
+  x.save();
+  x.translate(W - 250, H - 265);
+  x.rotate((-6 * Math.PI) / 180);
+  x.fillStyle = "rgba(192,54,44,0.08)";
+  x.fillRect(-78, -78, 156, 156);
+  x.strokeStyle = seal;
+  x.lineWidth = 7;
+  x.strokeRect(-78, -78, 156, 156);
+  x.fillStyle = seal;
+  x.font = `700 44px ${sansStack}`;
+  if (lang === "ko") {
+    x.fillText("채용", 0, -6);
+    x.fillText("확정", 0, 44);
+  } else {
+    x.fillText("HIRED", 0, 16);
+  }
+  x.restore();
+
+  // footer
+  x.fillStyle = muted;
+  x.font = `600 22px ${sansStack}`;
+  x.fillText("ai-hire-v2.vercel.app", W / 2, H - 120);
+
+  const a = document.createElement("a");
+  a.download = "ai-hire-certificate.png";
+  a.href = c.toDataURL("image/png");
+  a.click();
 }

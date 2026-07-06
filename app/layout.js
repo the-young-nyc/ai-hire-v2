@@ -1,4 +1,5 @@
 export const metadata = {
+  metadataBase: new URL("https://ai-hire-v2.vercel.app"),
   title: "AI-Hire — Hire Your AI Team",
   description:
     "Post a job opening for your work. We review AI candidates honestly and build your team — Chief of Staff first, specialists only when they clearly help.",
